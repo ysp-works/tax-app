@@ -23,6 +23,16 @@
   .dot{width:28px;height:28px;border:3px solid #3E6B45;border-top-color:#9CD65C;border-radius:50%;animation:s 1s linear infinite}
   @keyframes s{to{transform:rotate(360deg)}}
   #off{display:none;color:#fff;text-align:center;padding:0 24px;line-height:1.6}
+  #inst{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:50;display:none;align-items:center;gap:12px;
+    background:#fff;border-radius:18px;padding:12px 12px 12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.28);font-family:-apple-system,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic',sans-serif;max-width:520px;margin:0 auto}
+  #inst img{width:44px;height:44px;border-radius:12px;flex:0 0 44px}
+  #inst .t{flex:1;font-size:14px;color:#17231A;line-height:1.4}#inst .t b{display:block;font-size:15px}
+  #inst button{border:0;border-radius:12px;padding:11px 16px;font:inherit;font-weight:800;color:#fff;background:linear-gradient(135deg,#3E9142,#2E7D32);font-size:15px;white-space:nowrap}
+  #inst .x{background:none;color:#8A948B;padding:6px;font-size:20px;font-weight:400}
+  #guide{position:fixed;inset:0;z-index:60;display:none;align-items:flex-end;justify-content:center;background:rgba(10,20,12,.55);font-family:-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif}
+  #guide .box{background:#fff;border-radius:22px 22px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom));width:100%;max-width:560px}
+  #guide h3{margin:0 0 12px;font-size:19px;color:#1F3A24}#guide ol{margin:0 0 16px;padding-left:22px;line-height:1.9;font-size:16px;color:#17231A}
+  #guide .close{width:100%;border:0;border-radius:14px;padding:14px;font:inherit;font-weight:800;font-size:16px;color:#fff;background:#2E7D32}
 </style>
 </head>
 <body>
@@ -33,6 +43,12 @@
   <div id="off">인터넷 연결을 확인한 뒤 다시 열어 주세요.</div>
 </div>
 <iframe id="app" title="YSP 세금계산서" allow="clipboard-write; web-share"></iframe>
+<div id="inst" role="dialog" aria-label="앱 설치">
+  <img src="icons/icon-192.png" alt="">
+  <div class="t"><b>세금계산서 앱 설치</b>홈 화면에 아이콘을 만들어 바로 열어요</div>
+  <button type="button" id="instBtn">설치</button><button type="button" class="x" id="instX" aria-label="닫기">✕</button>
+</div>
+<div id="guide"><div class="box"><h3 id="gTitle">홈 화면에 추가하기</h3><ol id="gList"></ol><button type="button" class="close" id="gClose">확인</button></div></div>
 <script>
   // 앱 본체(구글 Apps Script 웹 앱) 주소. 배포를 새로 만들면 이 주소만 바꾸면 됩니다.
   var APP_URL = 'https://script.google.com/macros/s/AKfycbxOYIOrS70lc04sJNh2Nh5lS-lJIkMLkFz3m5iOTTbm6_TnNVKC2FcLK78n6FUqsbvdlg/exec';
@@ -42,6 +58,35 @@
   frame.src = APP_URL + location.search;
   frame.addEventListener('load', function () { splash.style.opacity = '0'; setTimeout(function () { splash.style.display = 'none'; }, 300); });
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+
+  // ===== 설치 도우미 =====
+  var ua = navigator.userAgent, isAndroid = /Android/i.test(ua), isIOS = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  var inApp = /KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\/|DaumApps|everytimeApp|BAND\//i.test(ua);
+  var here = location.origin + location.pathname + location.search;
+  // 카카오톡·네이버 등 앱 안 브라우저면 바깥 브라우저로 다시 열기 (설치는 크롬·사파리에서만 됨)
+  if (!standalone && inApp) {
+    if (/KAKAOTALK/i.test(ua)) location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(here);
+    else if (isAndroid) location.href = 'intent://' + here.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;end';
+  }
+  var deferred = null, inst = document.getElementById('inst');
+  function hideInst() { inst.style.display = 'none'; try { localStorage.setItem('ysp_inst_hide', String(Date.now())); } catch (e) {} }
+  function recentlyHidden() { try { return Date.now() - Number(localStorage.getItem('ysp_inst_hide') || 0) < 3 * 24 * 3600 * 1000; } catch (e) { return false; } }
+  function showInst() { if (!standalone && !recentlyHidden()) inst.style.display = 'flex'; }
+  function guide(title, steps) { document.getElementById('gTitle').textContent = title;
+    document.getElementById('gList').innerHTML = steps.map(function (x) { return '<li>' + x + '</li>'; }).join(''); document.getElementById('guide').style.display = 'flex'; }
+  document.getElementById('gClose').onclick = function () { document.getElementById('guide').style.display = 'none'; };
+  document.getElementById('instX').onclick = hideInst;
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; showInst(); });
+  window.addEventListener('appinstalled', function () { inst.style.display = 'none'; deferred = null; });
+  document.getElementById('instBtn').onclick = function () {
+    if (deferred) { deferred.prompt(); deferred.userChoice.then(function (r) { if (r.outcome === 'accepted') inst.style.display = 'none'; deferred = null; }); return; }
+    if (isIOS) guide('아이폰 홈 화면에 추가', ['화면 아래 <b>공유 버튼(□↑)</b>을 누르세요', '목록을 올려 <b>"홈 화면에 추가"</b>를 누르세요', '오른쪽 위 <b>"추가"</b>를 누르면 끝!']);
+    else if (isAndroid) guide('홈 화면에 추가', ['오른쪽 위 <b>⋮ 메뉴</b>를 누르세요', '<b>"앱 설치"</b> 또는 <b>"홈 화면에 추가"</b>를 누르세요', '<b>"설치"</b>를 누르면 끝!']);
+    else guide('PC에 앱 설치', ['주소창 오른쪽 <b>설치 아이콘(⊕)</b>을 누르거나', '엣지: <b>⋯ → 앱 → 이 사이트를 앱으로 설치</b>', '크롬: <b>⋮ → 전송, 저장, 공유 → 페이지를 앱으로 설치</b>']);
+  };
+  // 아이폰(사파리)은 자동 설치 창이 없어서 안내 버튼을 바로 보여 줌. 안드로이드도 3초 안에 설치 창이 준비 안 되면 안내 버튼 표시
+  if (!standalone && !inApp) setTimeout(function () { if (isIOS || isAndroid || deferred) showInst(); }, isIOS ? 1500 : 3000);
 </script>
 </body>
 </html>
