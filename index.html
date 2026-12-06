@@ -77,12 +77,18 @@
     document.getElementById('gList').innerHTML = steps.map(function (x) { return '<li>' + x + '</li>'; }).join(''); document.getElementById('guide').style.display = 'flex'; }
   document.getElementById('gClose').onclick = function () { document.getElementById('guide').style.display = 'none'; };
   document.getElementById('instX').onclick = hideInst;
-  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; showInst(); });
+  window.addEventListener('beforeinstallprompt', function (e) {
+    e.preventDefault(); deferred = e;
+    document.querySelector('#inst .t').innerHTML = '<b>설치 준비 완료!</b>[설치]를 누르면 바로 설치됩니다';
+    document.getElementById('instBtn').textContent = '설치';
+    if (document.getElementById('guide').style.display === 'flex') { document.getElementById('guide').style.display = 'none'; }
+    inst.style.display = 'flex';
+  });
   window.addEventListener('appinstalled', function () { inst.style.display = 'none'; deferred = null; });
   document.getElementById('instBtn').onclick = function () {
     if (deferred) { deferred.prompt(); deferred.userChoice.then(function (r) { if (r.outcome === 'accepted') inst.style.display = 'none'; deferred = null; }); return; }
     if (isIOS) guide('아이폰 홈 화면에 추가', ['화면 아래 <b>공유 버튼(□↑)</b>을 누르세요', '목록을 올려 <b>"홈 화면에 추가"</b>를 누르세요', '오른쪽 위 <b>"추가"</b>를 누르면 끝!']);
-    else if (isAndroid) guide('홈 화면에 추가', ['오른쪽 위 <b>⋮ 메뉴</b>를 누르세요', '<b>"앱 설치"</b> 또는 <b>"홈 화면에 추가"</b>를 누르세요', '<b>"설치"</b>를 누르면 끝!']);
+    else if (isAndroid) guide('홈 화면에 추가', ['오른쪽 위 <b>⋮ 메뉴</b>를 누르세요 (삼성 인터넷은 아래 <b>≡</b>)', '<b>"앱 설치"</b> 또는 <b>"홈 화면에 추가"</b>를 누르세요', '<b>"설치"</b>를 누르면 끝!', '<span style="color:#5F6B61;font-size:14px">※ 화면을 한 번 누르고 30초쯤 지나면 [설치] 버튼만으로 바로 설치되도록 바뀝니다. 메뉴에 "앱 설치"가 없으면 크롬으로 열어 주세요.</span>']);
     else guide('PC에 앱 설치', ['주소창 오른쪽 <b>설치 아이콘(⊕)</b>을 누르거나', '엣지: <b>⋯ → 앱 → 이 사이트를 앱으로 설치</b>', '크롬: <b>⋮ → 전송, 저장, 공유 → 페이지를 앱으로 설치</b>']);
   };
   // 아이폰(사파리)은 자동 설치 창이 없어서 안내 버튼을 바로 보여 줌. 안드로이드도 3초 안에 설치 창이 준비 안 되면 안내 버튼 표시
